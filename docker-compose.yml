@@ -1,0 +1,46 @@
+# Hệ thống "production" của ShopLite: proxy Nginx -> app -> PostgreSQL.
+# Báo cáo từ vận hành: "docker compose up" không lên được, sửa chỗ này thì chỗ khác hỏng.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: shoplite-db
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - shoplite-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  app:
+    build:
+      context: ./app
+    container_name: shoplite-app
+    ports:
+      - "${APP_PORT}:8080"
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - shoplite-network
+    restart: on-failure
+
+volumes:
+  postgres_data:
+
+networks:
+  shoplite-network:
+    driver: bridge
